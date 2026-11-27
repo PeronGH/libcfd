@@ -114,8 +114,7 @@ impl EdgeConnector {
                     result = build_connection(
                         transport,
                         edge.address,
-                        self.options.ca_cert_pem.as_deref(),
-                        self.options.connect_timeout,
+                        &self.options,
                     ) => result,
                 };
                 let attempt_result = match established {
@@ -201,9 +200,10 @@ impl EdgeConnector {
 async fn build_connection(
     transport: Transport,
     edge: std::net::SocketAddr,
-    ca_cert_pem: Option<&[u8]>,
-    connect_timeout: std::time::Duration,
+    options: &EdgeOptions,
 ) -> Result<Box<dyn EdgeConnection>> {
+    let ca_cert_pem = options.ca_cert_pem.as_deref();
+    let connect_timeout = options.connect_timeout;
     match transport {
         #[cfg(quic_any)]
         Transport::Quic => {
@@ -217,7 +217,12 @@ async fn build_connection(
         Transport::H2 => {
             let (connection, _) = tokio::time::timeout(
                 connect_timeout,
-                H2EdgeConnection::connect(edge, ca_cert_pem),
+                H2EdgeConnection::connect(
+                    edge,
+                    ca_cert_pem,
+                    options.h2_stream_window,
+                    options.h2_connection_window,
+                ),
             )
             .await
             .map_err(|_| Error::h2("edge connection timed out"))??;

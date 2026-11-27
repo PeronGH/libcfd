@@ -64,6 +64,8 @@ impl H2EdgeConnection {
     pub(crate) async fn connect(
         peer: SocketAddr,
         ca_cert_pem: Option<&[u8]>,
+        stream_window: u32,
+        connection_window: u32,
     ) -> Result<(H2EdgeConnection, Vec<u8>)> {
         let configuration = tls::tls_client_config(ca_cert_pem)?;
         let connector = tokio_rustls::TlsConnector::from(Arc::new(configuration));
@@ -78,7 +80,10 @@ impl H2EdgeConnection {
             .map_err(|e| Error::h2(format!("tls handshake failed: {e}")))?;
 
         let mut builder = h2::server::Builder::new();
-        builder.max_concurrent_streams(u32::MAX);
+        builder
+            .max_concurrent_streams(u32::MAX)
+            .initial_window_size(stream_window)
+            .initial_connection_window_size(connection_window);
         let connection = builder
             .handshake(tls)
             .await

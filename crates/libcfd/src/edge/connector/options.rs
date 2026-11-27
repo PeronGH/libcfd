@@ -19,6 +19,9 @@ pub enum Transport {
     Auto,
 }
 
+/// cloudflared's HTTP/2 server (Go `x/net/http2`) advertises 1 MiB windows.
+const DEFAULT_H2_WINDOW: u32 = 1 << 20;
+
 /// Options controlling how a tunnel connects to the edge.
 #[derive(Clone)]
 pub struct EdgeOptions {
@@ -47,6 +50,16 @@ pub struct EdgeOptions {
     /// QUIC failures before `Transport::Auto` falls back to HTTP/2.
     /// Cloudflared's default retry count is 5.
     pub maximum_quic_failures: u8,
+    /// HTTP/2 flow-control window, in bytes, advertised to the edge for each
+    /// stream. It bounds how much request data (uploads through the tunnel)
+    /// the edge may send per round trip. Defaults to cloudflared's 1 MiB;
+    /// the HTTP/2 protocol default of 65,535 caps upload throughput at
+    /// roughly one window per round trip.
+    pub h2_stream_window: u32,
+    /// HTTP/2 flow-control window, in bytes, advertised to the edge for the
+    /// whole connection, shared by all streams. Defaults to cloudflared's
+    /// 1 MiB.
+    pub h2_connection_window: u32,
     /// Called with each configuration the edge pushes for a
     /// remotely-managed tunnel (e.g. the hostnames routed to it).
     pub on_remote_configuration: Option<Arc<dyn Fn(RemoteConfiguration) + Send + Sync>>,
@@ -66,6 +79,8 @@ impl std::fmt::Debug for EdgeOptions {
             .field("backoff", &self.backoff)
             .field("grace_period", &self.grace_period)
             .field("maximum_quic_failures", &self.maximum_quic_failures)
+            .field("h2_stream_window", &self.h2_stream_window)
+            .field("h2_connection_window", &self.h2_connection_window)
             .field(
                 "on_remote_configuration",
                 &self.on_remote_configuration.as_ref().map(|_| "<callback>"),
@@ -90,6 +105,8 @@ impl Default for EdgeOptions {
             backoff: Duration::from_secs(1),
             grace_period: Duration::from_secs(30),
             maximum_quic_failures: 5,
+            h2_stream_window: DEFAULT_H2_WINDOW,
+            h2_connection_window: DEFAULT_H2_WINDOW,
             on_remote_configuration: None,
             on_connected: None,
         }
