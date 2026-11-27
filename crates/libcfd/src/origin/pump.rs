@@ -22,8 +22,10 @@ where
     let mut edge_write = edge_write;
     let mut edge_done = false;
     let mut origin_done = false;
-    let mut edge_buffer = [0u8; 8192];
-    let mut origin_buffer = [0u8; 8192];
+    // One HTTP/2 DATA frame at the default maximum frame size, so a full
+    // frame moves in a single read and write.
+    let mut edge_buffer = [0u8; 16384];
+    let mut origin_buffer = [0u8; 16384];
     loop {
         if edge_done && origin_done {
             break;
