@@ -156,9 +156,12 @@ async fn handle_h2_configuration(
             error: format!("config update body is not valid JSON: {e}"),
         },
     };
+    // Field names and the null error mirror cloudflared's JSON encoding of
+    // `UpdateConfigurationResponse`; the edge re-pushes until it parses one.
+    let error = (!response.error.is_empty()).then_some(response.error);
     let reply = serde_json::to_string(&serde_json::json!({
-        "latestAppliedVersion": response.latest_applied_version,
-        "err": response.error,
+        "lastAppliedVersion": response.latest_applied_version,
+        "err": error,
     }))
     .map_err(|e| Error::h2(e.to_string()))?;
     let send = respond.send_response(http::Response::new(()), false)?;
