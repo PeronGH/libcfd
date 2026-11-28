@@ -2,6 +2,7 @@
 //! transport selection.
 
 mod backoff;
+mod happy_eyeballs;
 mod options;
 mod runtime;
 
@@ -108,19 +109,18 @@ impl EdgeConnector {
             let mut quic_broken = false;
             #[cfg(not(quic_any))]
             let _quic_broken = false;
-            for edge in &edges {
-                let established = tokio::select! {
+            let attempts = happy_eyeballs::pair_families(edges.iter().map(|edge| edge.address));
+            for (first, second) in attempts {
+                let (address, established) = tokio::select! {
                     _ = &mut shutdown => return Ok(()),
-                    result = build_connection(
-                        transport,
-                        edge.address,
-                        &self.options,
-                    ) => result,
+                    outcome = happy_eyeballs::race(first, second, |address| {
+                        build_connection(transport, address, &self.options)
+                    }) => outcome,
                 };
                 let attempt_result = match established {
                     Ok(connection) => {
                         let run = connection.run(EdgeRunParameters {
-                            edge: edge.address,
+                            edge: address,
                             tunnel: tunnel.clone(),
                             origin: origin.clone(),
                             shutdown: shutdown_flag.clone(),
@@ -154,12 +154,12 @@ impl EdgeConnector {
                 match result {
                     Ok(()) => return Ok(()),
                     Err(Error::Edge(EdgeError::DuplicateConnection(_))) => {
-                        tracing::warn!(address = %edge.address, "duplicate connection, trying next edge");
+                        tracing::warn!(address = %address, "duplicate connection, trying next edge");
                         continue;
                     }
                     Err(e) if e.is_permanent() => return Err(e),
                     Err(e) => {
-                        tracing::warn!(address = %edge.address, ?transport, "edge connection failed: {e}");
+                        tracing::warn!(address = %address, ?transport, "edge connection failed: {e}");
                     }
                 }
                 #[cfg(quic_any)]

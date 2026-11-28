@@ -29,7 +29,10 @@ pub struct EdgeOptions {
     pub transport: Transport,
     /// Edge region override (`--region`); `None` uses the default SRV lookup.
     pub region: Option<String>,
-    /// Preferred edge IP version: `"4"`, `"6"`, or `"auto"`.
+    /// Edge IP version: `"4"` or `"6"` restricts connections to that
+    /// family. Anything else, including `None` and `"auto"`, uses both with
+    /// Happy Eyeballs (RFC 8305): the family the resolver lists first is
+    /// tried first and the other joins after 250 ms if it has not connected.
     pub edge_ip_version: Option<String>,
     /// PEM-encoded CA certificates appended to the edge's available system
     /// PEM bundle and bundled Cloudflare origin roots. Does not affect the

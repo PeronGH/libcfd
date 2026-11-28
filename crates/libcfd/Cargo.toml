@@ -68,7 +68,7 @@ fs2 = "0.4"
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-pki-types = "1.15"
 serde_json = "1.0"
-tokio = { version = "1.53", features = ["rt-multi-thread", "signal"] }
+tokio = { version = "1.53", features = ["rt-multi-thread", "signal", "test-util"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
 tokio-util = { version = "0.7", features = ["compat"] }
 tracing-subscriber = "0.3"
