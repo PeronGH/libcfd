@@ -203,11 +203,7 @@ async fn query_srv(
     proto: &str,
     name: &str,
 ) -> io::Result<Vec<(String, u16)>> {
-    let mut qname = Vec::new();
-    encode_name(&mut qname, service)?;
-    encode_name(&mut qname, proto)?;
-    encode_name(&mut qname, name)?;
-    qname.push(0);
+    let qname = srv_query_name(service, proto, name)?;
 
     let identifier: u16 = random16();
     let mut query = Vec::with_capacity(12 + qname.len() + 4);
@@ -377,6 +373,17 @@ fn decode_name(bytes: &[u8], position: &mut usize, out: &mut String) -> io::Resu
     Ok(())
 }
 
+/// Encodes the SRV owner name `_service._proto.name` (RFC 2782); the
+/// underscores are part of the name on the wire.
+fn srv_query_name(service: &str, proto: &str, name: &str) -> io::Result<Vec<u8>> {
+    let mut qname = Vec::new();
+    encode_name(&mut qname, &format!("_{service}"))?;
+    encode_name(&mut qname, &format!("_{proto}"))?;
+    encode_name(&mut qname, name)?;
+    qname.push(0);
+    Ok(qname)
+}
+
 fn encode_name(out: &mut Vec<u8>, name: &str) -> io::Result<()> {
     for label in name.split('.') {
         if label.is_empty() || label.len() > 63 {
@@ -400,18 +407,9 @@ mod tests {
 
     #[test]
     fn encodes_srv_query_name() {
-        let mut out = Vec::new();
-        encode_name(&mut out, "v2-origintunneld").unwrap();
-        encode_name(&mut out, "tcp").unwrap();
-        encode_name(&mut out, "argotunnel.com").unwrap();
-        out.push(0);
         assert_eq!(
-            out,
-            [
-                16, b'v', b'2', b'-', b'o', b'r', b'i', b'g', b'i', b'n', b't', b'u', b'n', b'n',
-                b'e', b'l', b'd', 3, b't', b'c', b'p', 10, b'a', b'r', b'g', b'o', b't', b'u',
-                b'n', b'n', b'e', b'l', 3, b'c', b'o', b'm', 0
-            ]
+            srv_query_name(SRV_SERVICE, SRV_PROTO, SRV_NAME).unwrap(),
+            b"\x11_v2-origintunneld\x04_tcp\x0aargotunnel\x03com\0"
         );
     }
 
